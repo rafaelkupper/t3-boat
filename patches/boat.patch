@@ -1,0 +1,233 @@
+diff --git a/apps/web/src/components/BoatEnvironmentCleanup.tsx b/apps/web/src/components/BoatEnvironmentCleanup.tsx
+new file mode 100644
+index 00000000000..0a34db7140e
+--- /dev/null
++++ b/apps/web/src/components/BoatEnvironmentCleanup.tsx
+@@ -0,0 +1,87 @@
++import { RegistryContext } from "@effect/atom-react";
++import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
++import { useContext, useEffect, useEffectEvent } from "react";
++import { environmentCatalog } from "../connection/catalog";
++import { boatJobKey, isClosedBoatJob } from "../state/boatJob";
++import {
++  readEnvironment,
++  useEnvironmentConnected,
++  useEnvironmentIdentities,
++  usePrimaryEnvironmentId,
++} from "../state/environments";
++import { peerLinkEnvironment } from "../state/peerLinks";
++import { useAtomCommand } from "../state/use-atom-command";
++import { useFileUrl } from "./files/useFileUrl";
++
++function BoatReceipt({
++  primary,
++  guest,
++  job,
++}: {
++  primary: EnvironmentId;
++  guest: EnvironmentId;
++  job: string;
++}) {
++  const fileUrl = useFileUrl(primary);
++  const connected = useEnvironmentConnected(guest);
++  const registry = useContext(RegistryContext);
++  const remove = useAtomCommand(environmentCatalog.remove, { reportFailure: false });
++  const watch = !connected && fileUrl !== null;
++  const check = useEffectEvent(async (signal: AbortSignal) => {
++    if (!fileUrl || connected) return;
++    const url = await fileUrl("/", `~/.local/state/t3-boat/jobs/${job}/job.json`);
++    const response = await fetch(url, { cache: "no-store", signal });
++    if (!response.ok || !isClosedBoatJob(await response.json(), job, guest)) return;
++    const current = readEnvironment(guest);
++    if (
++      signal.aborted ||
++      !current ||
++      current.relayManaged ||
++      current.connection.phase === "connected" ||
++      boatJobKey(current.label) !== job
++    )
++      return;
++    const controllerLinks = { environmentId: primary, input: {} };
++    registry.refresh(peerLinkEnvironment.names(controllerLinks));
++    registry.refresh(peerLinkEnvironment.list(controllerLinks));
++    await remove(guest);
++  });
++
++  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the controller closes its receipt after the tunnel disappears
++  useEffect(() => {
++    if (!watch) return;
++    const controller = new AbortController();
++    let timer: ReturnType<typeof setTimeout>;
++    const poll = async () => {
++      try {
++        await check(controller.signal);
++      } catch {
++        // An unavailable receipt or controller never means a guest was retired.
++      }
++      if (!controller.signal.aborted) timer = setTimeout(() => void poll(), 15000);
++    };
++    void poll();
++    return () => {
++      controller.abort();
++      clearTimeout(timer);
++    };
++  }, [watch]);
++  return null;
++}
++
++export function BoatEnvironmentCleanup() {
++  const primary = usePrimaryEnvironmentId();
++  const identities = useEnvironmentIdentities();
++  if (!primary) return null;
++  return identities.map(({ environmentId, label }) => {
++    const job = boatJobKey(label);
++    return job && environmentId !== primary ? (
++      <BoatReceipt
++        key={JSON.stringify([primary, environmentId, job])}
++        primary={primary}
++        guest={environmentId}
++        job={job}
++      />
++    ) : null;
++  });
++}
+diff --git a/apps/web/src/components/chat/LinkedThreadPane.tsx b/apps/web/src/components/chat/LinkedThreadPane.tsx
+index c863105d951..2134c35428b 100644
+--- a/apps/web/src/components/chat/LinkedThreadPane.tsx
++++ b/apps/web/src/components/chat/LinkedThreadPane.tsx
+@@ -7,7 +7,13 @@ import { SubagentPaneHeader } from "./SideThreadPane";
+
+ import { useStableCallback } from "../../hooks/useStableCallback";
+ import { type LinkedThreadSurface, linkedThreadTitle } from "../../linkedThreadSurface";
+-import { useEnvironmentLabel } from "../../state/environments";
++import {
++  useEnvironmentLabel,
++  useEnvironmentSaved,
++  usePrimaryEnvironmentId,
++} from "../../state/environments";
++import { boatJobKey } from "../../state/boatJob";
++import { useLinkedEnvironmentLabel } from "../../state/peerLinks";
+ import {
+   linkedThreadItemSource,
+   useConnectLinkedEnvironment,
+@@ -102,13 +108,22 @@ export function LinkedThread(props: {
+   const connection = useConnectLinkedEnvironment(panelRef, surface);
+   const connectState = connection.state;
+   const connecting = connectState.phase === "connecting";
++  const primary = usePrimaryEnvironmentId();
++  const saved = useEnvironmentSaved(surface.environmentId);
++  const candidate = props.visible && !saved && primary === surface.viaEnvironmentId;
++  const linkedLabel = useLinkedEnvironmentLabel(candidate ? primary : null, surface.environmentId);
++  const shouldPair =
++    props.autoConnect === true ||
++    (candidate && connection.mayPair && boatJobKey(linkedLabel) !== undefined);
+   const autoConnect = useEffectEvent(() => {
+-    if (props.autoConnect !== true || autoConnectTried.has(surface.environmentId)) return;
++    if (connecting || autoConnectTried.has(surface.environmentId)) return;
+     autoConnectTried.add(surface.environmentId);
+     void connection.connect({ unasked: true });
+   });
+-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- pairing starts a network exchange with another machine, once when a moved thread opens
+-  useEffect(() => autoConnect(), []);
++  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- pairing starts a network exchange with another machine, once when a moved thread or visible Boat delegate opens
++  useEffect(() => {
++    if (shouldPair) autoConnect();
++  }, [shouldPair]);
+   const connect = async () => {
+     const outcome = await connection.connect();
+     if (outcome.type === "connected") {
+diff --git a/apps/web/src/routes/__root.tsx b/apps/web/src/routes/__root.tsx
+index f2caa88f241..6e5ca9980c7 100644
+--- a/apps/web/src/routes/__root.tsx
++++ b/apps/web/src/routes/__root.tsx
+@@ -42,6 +42,7 @@ import { ReopenClosedViewShortcut } from "../components/ReopenClosedViewShortcut
+ import { isShellLessPage } from "../components/sidebar/mainAppLocation";
+ import { ProjectCloneToastCoordinator } from "../components/ProjectCloneToastCoordinator";
+ import { DesktopHostRequestNotice } from "../components/cloud/HostRequests";
++import { BoatEnvironmentCleanup } from "../components/BoatEnvironmentCleanup";
+ import { ConnectDeviceApprovalCoordinator } from "../components/ConnectDeviceApprovalCoordinator";
+ import { ChatGptWelcomeCoordinator } from "../components/settings/ChatGptWelcomeCoordinator";
+ import { ThemeEditorHost } from "../components/settings/ThemeEditorHost";
+@@ -223,6 +224,7 @@ function RootRouteBranch() {
+       <ThreadWorkspaceDialogHost />
+       <ProjectCloneToastCoordinator />
+       <ConnectDeviceApprovalCoordinator />
++      <BoatEnvironmentCleanup />
+       {isElectron ? <DesktopHostRequestNotice /> : null}
+       <AddProjectToMachineDialogHost />
+       <UseInAnotherAppDialogHost />
+diff --git a/apps/web/src/state/boatJob.test.ts b/apps/web/src/state/boatJob.test.ts
+new file mode 100644
+index 00000000000..b267d6a7628
+--- /dev/null
++++ b/apps/web/src/state/boatJob.test.ts
+@@ -0,0 +1,32 @@
++import { expect, it } from "vite-plus/test";
++import { boatJobKey, isClosedBoatJob } from "./boatJob";
++
++const key = "0123456789abcdef".repeat(2);
++
++it("recognizes only generated Boat labels", () => {
++  expect(boatJobKey("boat-t3-" + key)).toBe(key);
++  for (const label of [
++    undefined,
++    "example-host",
++    "boat-t3-dev",
++    "boat-t3-" + key + "0",
++    "boat-t3-" + key.slice(1),
++  ]) {
++    expect(boatJobKey(label)).toBeUndefined();
++  }
++});
++
++it("requires the controller's final receipt for this exact guest", () => {
++  const closed = { key, mode: "fleet", environment: "guest", phase: "closed" };
++  expect(isClosedBoatJob(closed, key, "guest")).toBe(true);
++  for (const other of [
++    null,
++    {},
++    { ...closed, mode: "panel" },
++    { ...closed, key: "other" },
++    { ...closed, environment: "another", environment_id: "guest" },
++    ...["running", "linked", "cleanup-pending", "exporting"].map((phase) => ({ ...closed, phase })),
++  ]) {
++    expect(isClosedBoatJob(other, key, "guest")).toBe(false);
++  }
++});
+diff --git a/apps/web/src/state/boatJob.ts b/apps/web/src/state/boatJob.ts
+new file mode 100644
+index 00000000000..1a5051dfd5c
+--- /dev/null
++++ b/apps/web/src/state/boatJob.ts
+@@ -0,0 +1,18 @@
++export function boatJobKey(label: string | undefined): string | undefined {
++  return label?.match(/^boat-t3-([0-9a-f]{32})$/)?.[1];
++}
++
++export function isClosedBoatJob(receipt: unknown, key: string, environmentId: string) {
++  return (
++    typeof receipt === "object" &&
++    receipt !== null &&
++    "key" in receipt &&
++    receipt.key === key &&
++    "mode" in receipt &&
++    receipt.mode === "fleet" &&
++    "environment" in receipt &&
++    receipt.environment === environmentId &&
++    "phase" in receipt &&
++    receipt.phase === "closed"
++  );
++}
+diff --git a/apps/web/src/state/linkedThreadView.ts b/apps/web/src/state/linkedThreadView.ts
+index b17d1af0241..c6f99780498 100644
+--- a/apps/web/src/state/linkedThreadView.ts
++++ b/apps/web/src/state/linkedThreadView.ts
+@@ -328,7 +328,7 @@ export function useConnectLinkedEnvironment(
+     if (stayed() && options?.unasked !== true) addWithCode(prefill);
+     return outcome;
+   };
+-  return { state, connect, addWithCode };
++  return { state, connect, addWithCode, mayPair };
+ }
+
+ /** Where a linked thread's expanded rows read an item in full: through the linking environment. */
