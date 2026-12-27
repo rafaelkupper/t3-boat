@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 560" role="img" aria-labelledby="t d" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif">
+<title id="t">How t3-boat connects your computer to Boat VMs</title>
+<desc id="d">Your computer runs the T3 parent thread and the t3-boat bridge. The bridge creates one Boat VM per package and uploads its files. The parent thread talks to a child thread on each VM through a T3 link. Each VM's patch is exported to your computer before the VM is deleted.</desc>
+<defs>
+<marker id="y" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#F6C65B"/></marker>
+<marker id="c" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#F3E9D6"/></marker>
+<marker id="r" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#FF7A5C"/></marker>
+<clipPath id="sea"><rect x="820" y="80" width="340" height="440" rx="16"/></clipPath>
+</defs>
+<rect width="1200" height="560" rx="20" fill="#071F30"/>
+<text x="40" y="54" fill="#F3E9D6" font-size="22" font-weight="700">Your computer</text>
+<text x="820" y="54" fill="#F3E9D6" font-size="22" font-weight="700">Boat, one VM per package</text>
+<rect x="820" y="80" width="340" height="440" rx="16" fill="#12495A"/>
+<g clip-path="url(#sea)"><g transform="translate(62 0)" fill="none" stroke="#5FA9AC" stroke-opacity=".32" stroke-width="1.5">
+<path d="M1010 60C1040 150 1130 130 1120 220S1050 320 1100 400 1080 500 1120 540"/>
+<path d="M1040 60C1070 140 1160 130 1148 220S1080 320 1128 400 1110 500 1150 540"/>
+<path d="M980 60C1008 160 1098 140 1090 226S1020 320 1070 404 1046 500 1088 540"/>
+</g></g>
+<rect x="40" y="80" width="310" height="132" rx="14" fill="#F3E9D6"/><text x="64" y="126" fill="#0E2233" font-size="23" font-weight="700">T3 parent thread</text><text x="64" y="158" fill="#3B4C57" font-size="18">Splits the work and stays</text><text x="64" y="182" fill="#3B4C57" font-size="18">in the conversation</text>
+<rect x="40" y="234" width="310" height="132" rx="14" fill="#F3E9D6"/><text x="64" y="280" fill="#0E2233" font-size="23" font-weight="700">t3-boat bridge</text><text x="64" y="312" fill="#3B4C57" font-size="18">Runs as a local MCP server</text><text x="64" y="336" fill="#3B4C57" font-size="18">inside your T3 setup</text>
+<rect x="40" y="388" width="310" height="132" rx="14" fill="#F3E9D6"/><text x="64" y="434" fill="#0E2233" font-size="23" font-weight="700">Receipts and patches</text><text x="64" y="466" fill="#3B4C57" font-size="18">Saved on your disk</text><text x="64" y="490" fill="#3B4C57" font-size="18">for you to review</text>
+<path d="M195 212V228M195 366V382" stroke="#F3E9D6" stroke-width="3" stroke-linecap="round"/>
+<path d="M366 146H804" stroke="#F6C65B" stroke-width="3.5" fill="none" marker-start="url(#y)" marker-end="url(#y)"/><text x="585" y="128" text-anchor="middle" fill="#F6C65B" font-size="20" font-weight="700">Delegate, steer, follow up</text><text x="585" y="178" text-anchor="middle" fill="#A9C6C8" font-size="17">T3 link over a private port forward</text>
+<path d="M366 300H804" stroke="#F3E9D6" stroke-width="3.5" fill="none"  marker-end="url(#c)"/><text x="585" y="282" text-anchor="middle" fill="#F3E9D6" font-size="20" font-weight="700">Create the VM, upload files</text><text x="585" y="332" text-anchor="middle" fill="#A9C6C8" font-size="17">Boat CLI</text>
+<path d="M366 454H804" stroke="#FF7A5C" stroke-width="3.5" fill="none" marker-start="url(#r)" /><text x="585" y="436" text-anchor="middle" fill="#FF7A5C" font-size="20" font-weight="700">Export the patch, delete the VM</text><text x="585" y="486" text-anchor="middle" fill="#A9C6C8" font-size="17">Checked before the VM goes away</text>
+<g transform="translate(852 100)"><path d="M23 0C40 18 46 38 46 58 46 76 42 88 38 92H8C4 88 0 76 0 58 0 38 6 18 23 0z" fill="#F0583A"/><path d="M23 13C33 27 38 42 38 58 38 70 36 79 34 84H12C10 79 8 70 8 58 8 42 13 27 23 13z" fill="#7E2B22"/><rect x="11" y="42" width="24" height="24" rx="2" fill="#F6C65B"/></g>
+<text x="924" y="142" fill="#F3E9D6" font-size="21" font-weight="700">Child thread 1</text><text x="924" y="169" fill="#D5E5E3" font-size="17">Own files and T3 server</text>
+<g transform="translate(852 254)"><path d="M23 0C40 18 46 38 46 58 46 76 42 88 38 92H8C4 88 0 76 0 58 0 38 6 18 23 0z" fill="#F0583A"/><path d="M23 13C33 27 38 42 38 58 38 70 36 79 34 84H12C10 79 8 70 8 58 8 42 13 27 23 13z" fill="#7E2B22"/><rect x="11" y="42" width="24" height="24" rx="2" fill="#F6C65B"/></g>
+<text x="924" y="296" fill="#F3E9D6" font-size="21" font-weight="700">Child thread 2</text><text x="924" y="323" fill="#D5E5E3" font-size="17">Own files and T3 server</text>
+<g transform="translate(852 408)"><path d="M23 0C40 18 46 38 46 58 46 76 42 88 38 92H8C4 88 0 76 0 58 0 38 6 18 23 0z" fill="#F0583A"/><path d="M23 13C33 27 38 42 38 58 38 70 36 79 34 84H12C10 79 8 70 8 58 8 42 13 27 23 13z" fill="#7E2B22"/><rect x="11" y="42" width="24" height="24" rx="2" fill="#F6C65B"/></g>
+<text x="924" y="450" fill="#F3E9D6" font-size="21" font-weight="700">Child thread 3</text><text x="924" y="477" fill="#D5E5E3" font-size="17">Own files and T3 server</text>
+</svg>
