@@ -16,6 +16,13 @@ MAX_SLOTS = 50
 MAX_TTL = 86_400
 
 
+def job_limit():
+    value = os.getenv("T3_BOAT_MAX_JOBS", "15")
+    if not re.fullmatch("[1-9][0-9]?", value) or int(value) > MAX_SLOTS:
+        raise RuntimeError("T3_BOAT_MAX_JOBS must be an integer from 1 to 50.")
+    return int(value)
+
+
 @contextmanager
 def _locked(directory):
     directory.mkdir(mode=0o700, exist_ok=True)
@@ -79,7 +86,7 @@ def check_limits(limits, size, pending, seconds):
         starts = [limits["starts"][period]["remaining"] for period in ("minute", "hour", "day")]
         if (
             any(type(n) is not int or n < 0 for n in (maximum, active, *starts))
-            or min(min(maximum, MAX_SLOTS) - active, *starts) < pending
+            or min(min(maximum, job_limit()) - active, *starts) < pending
         ):
             raise RuntimeError("Insufficient Boat slots or starts for the reserved batches.")
         remaining = limits["subscriptionRemainingSeconds"]
@@ -102,10 +109,11 @@ def reserve(jobs: Path, request: dict, ttl: int, boat: Callable) -> Iterator[Non
     """Claim one slot after its private receipt directory has been created."""
     key, plan, receipt = request["batch"], request["plan"], request["receipt"]
     size, count, slot = request["size"], request["count"], request["slot"]
+    limit = job_limit()
     if (
         not all(isinstance(v, str) and re.fullmatch("[a-f0-9]{32}", v) for v in (key, receipt))
         or not isinstance(plan, str) or not re.fullmatch("[a-f0-9]{64}", plan)
-        or type(count) is not int or type(slot) is not int or not 1 <= slot <= count <= MAX_SLOTS
+        or type(count) is not int or type(slot) is not int or not 1 <= slot <= count <= limit
         or type(ttl) is not int or not 1 <= ttl <= MAX_TTL
         or not isinstance(size, str) or size not in RATES
         or request.get("base") is not None and not isinstance(request["base"], str)
@@ -127,8 +135,8 @@ def reserve(jobs: Path, request: dict, ttl: int, boat: Callable) -> Iterator[Non
         if now >= batch["expires"]:
             raise RuntimeError("Boat batch expired.")
         reserved, pending, seconds = _usage(jobs, batches.values(), now, batch)
-        if reserved > MAX_SLOTS:
-            raise RuntimeError(f"Boat reservations exceed {MAX_SLOTS} slots.")
+        if reserved > limit:
+            raise RuntimeError(f"Boat reservations exceed {limit} slots.")
         try:
             check_limits(boat("limits", "--all"), size, pending, seconds)
         except RuntimeError:

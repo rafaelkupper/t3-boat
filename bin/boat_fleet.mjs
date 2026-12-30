@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync, realpathSync } from "node:fs";
 import { extname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { effortLevels, makeBatch, maxJobs, readPlan, sizes } from "./boat_batch.mjs";
+import { effortLevels, makeBatch, maxJobs, readPlan, sizes, slotCeiling } from "./boat_batch.mjs";
 import { localT3, runtimeModes } from "./boat_request.mjs";
 import { connect, PanelError } from "./boat_rpc.mjs";
 
@@ -12,7 +12,8 @@ export const instructions = "For new Boat delegates use boat_fleet, then boat_fl
 
 function describeTools() {
   const plan = { type: "string", pattern: "^[a-f0-9]{64}$" };
-  const slot = { type: "integer", minimum: 1, maximum: maxJobs };
+  // Existing batches must remain addressable after lowering the launch limit.
+  const slot = { type: "integer", minimum: 1, maximum: slotCeiling };
   const slots = { type: "array", items: slot, minItems: 1, uniqueItems: true };
   const spec = (name, description, properties, required = ["plan"]) => ({
     name, description, inputSchema: { type: "object", additionalProperties: false, required, properties },

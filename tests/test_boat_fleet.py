@@ -145,7 +145,7 @@ class LifecycleTests(unittest.TestCase):
             out = fleet.receipt(plan, 1)
             fleet.start(plan, 1)
             fleet.start(plan, 1)
-            spawn.assert_called_once_with("worker", plan, 1)
+            spawn.assert_called_once_with("worker", plan, 1, None)
             job = fleet.Job(out.name, fleet.Profile("fixture","id",2,"chatgpt-subscription","codex"),
                             86400, "fleet", "gpt-6.2-sol", project_id="p", address="http://127.0.0.1:5000")
             job.save(out, "linked")

@@ -107,6 +107,7 @@ class Job:
     runtime_mode: str = "approval-required"
     project_id: str | None = None
     exported_run: str | None = None
+    agent_sha256: str | None = None
 
     @property
     def name(self):
@@ -298,10 +299,14 @@ class Job:
 
     def prepare(self, source):
         self.upload(ROOT / "files/boat-t3.sh", ".boat-t3.sh")
+        extra = []
+        if self.agent_sha256:
+            self.upload(source.with_name("agents.tar.gz"), ".boat-agents.tar.gz")
+            extra.append(self.agent_sha256)
         if source.exists():
             self.upload(source, ".boat-source.tar")
         tree, version = (
-            self.guest("prepare", self.tree, self.name, timeout=300)
+            self.guest("prepare", self.tree, self.name, *extra, timeout=300)
             .strip()
             .splitlines()
         )

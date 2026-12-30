@@ -44,7 +44,7 @@ thread that you can open, steer and message. You ask for it in plain language:
     <td width="25%"><img src="docs/assets/step-collect.webp" alt="Three crates stacked on the quay beside empty moorings"></td>
   </tr>
   <tr>
-    <td valign="top"><strong>Split</strong><br>The parent agent turns your request into 1 to 50 packages.</td>
+    <td valign="top"><strong>Split</strong><br>The parent splits the work into packages, up to 15 by default.</td>
     <td valign="top"><strong>Launch</strong><br>Each package gets a fresh VM with only the files you chose.</td>
     <td valign="top"><strong>Steer</strong><br>Send messages or images, or switch models between turns.</td>
     <td valign="top"><strong>Collect</strong><br>Review one patch with all the work. The VMs are gone.</td>
@@ -102,6 +102,9 @@ that can manage MCP servers, paste the JSON after this request:
 You should see three VM sizes and a list of models. If the tools are missing, check the MCP settings and
 refresh the tool list. If you move the checkout or a CLI, generate the configuration again.
 
+You can also [set a launch limit or bring your own instructions and skills](docs/how-it-works.md#controller-settings).
+The default limit is 15 concurrent VMs. Set `T3_BOAT_MAX_JOBS` to any integer from 1 to 50.
+
 ### 3. Send your first boat
 
 This request uses included compute and sends no project files.
@@ -156,7 +159,8 @@ The bridge reserves enough included time for the full 24-hour lifetime before it
 
 By default, a package gets the current files in your project folder, including uncommitted and untracked
 files. Name specific paths to send less, or ask for an empty workspace. Your Git history and the parent
-conversation stay on your computer.
+conversation stay on your computer. If you opt in with `T3_BOAT_AGENT_CONFIG`, every new VM
+also receives the selected agent files, including for empty workspaces.
 
 > [!WARNING]
 > The bridge respects Git ignore rules in folder scans and skips common credential filenames. It cannot

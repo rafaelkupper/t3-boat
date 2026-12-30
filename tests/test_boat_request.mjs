@@ -10,6 +10,8 @@ import { tool } from "../bin/boat-mcp.mjs";
 import { advertisedModels } from "../bin/boat_request.mjs";
 import { makeBatch, readPlan, sizes } from "../bin/boat_batch.mjs";
 
+const configuredJobs = Number(process.env.T3_BOAT_MAX_JOBS ?? 15);
+
 test("discovery, invalid commands and help cannot launch any executable", () => {
   const root = mkdtempSync(join(tmpdir(), "boat-readonly-"));
   try {
@@ -32,7 +34,16 @@ test("discovery, invalid commands and help cannot launch any executable", () => 
       assert.equal(result.content[0].text, "Unknown Boat tool.");
     }
     assert.equal(replies.length, 4);
-    assert.equal(replies[1].tools[0].inputSchema.properties.packages.maxItems, 50);
+    assert.equal(replies[1].tools[0].inputSchema.properties.packages.maxItems, 15);
+    assert.equal(replies[1].tools[1].inputSchema.properties.slots.items.maximum, 50);
+    for (const limit of ["50", "3", "0", "51", "1.5", "03"]) {
+      const child = spawnSync(process.execPath, [fileURLToPath(new URL("../bin/boat-mcp.mjs", import.meta.url))],
+        {env: {HOME:root, PATH:root, T3_BOAT_MAX_JOBS:limit}, input, encoding:"utf8", timeout:8000});
+      if (limit === "50" || limit === "3") {
+        assert.equal(child.status, 0, child.stderr);
+        assert.equal(JSON.parse(child.stdout.split("\n")[1]).result.tools[0].inputSchema.properties.packages.maxItems, Number(limit));
+      } else assert.match(child.stderr, /T3_BOAT_MAX_JOBS/);
+    }
     assert.deepEqual(readdirSync(root), []);
   } finally { rmSync(root, { recursive: true }); }
 });
@@ -53,7 +64,7 @@ test("options describe only the native workflow", async () => {
   assert.equal(result.defaultSize, "default");
   assert.deepEqual(result.sizes, ["small", "default", "large"]);
   assert.equal(result.batch.maxHours, 24);
-  assert.equal(result.batch.maxJobs, 50);
+  assert.equal(result.batch.maxJobs, configuredJobs);
   assert.equal(result.legacy, undefined);
   assert.match(result.instructions, /boat_fleet/);
   assert.doesNotMatch(result.instructions, /:collect|boat_delegate|boat_batch/);
@@ -68,7 +79,7 @@ test("native plans preserve per-slot briefs, paths, limits and independent waves
     rmSync(home, { recursive: true });
   });
   process.env.HOME = home;
-  const packages = Array.from({length: 50}, (_, i) => ({task: "part " + i, paths: ["new.png"]}));
+  const packages = Array.from({length: configuredJobs}, (_, i) => ({task: "part " + i, paths: ["new.png"]}));
   const native = { parentThreadId: "parent", runtimeMode: "full-access" };
   const settings = { model: "claude-opus-5-6", workspace: "project", size: "default", effort: "xhigh", packages };
   for (const change of [

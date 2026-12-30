@@ -8,11 +8,13 @@ import subprocess
 import sys
 import tempfile
 import time
+from contextlib import nullcontext
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+import boat_agents
 import boat_panel
-from boat_capacity import MAX_TTL, reserve
+from boat_capacity import MAX_TTL, _locked, reserve
 from boat_profile import Profile, panel_profile
 from boat_panel import pairing_target
 from boat_job import Job, boat, command, control, snapshot, panel_name
@@ -149,7 +151,7 @@ def serve(job, out):
             time.sleep(3)
 
 
-def worker(plan, slot, data, out):
+def worker(plan, slot, data, out, agent_sha256=None):
     provider = "claudeAgent" if data["model"].startswith("claude-") else "codex"
     profile_id, credential = panel_profile(boat, provider)
     key = out.name
@@ -159,6 +161,14 @@ def worker(plan, slot, data, out):
     packages = data["packages"]
     with tempfile.TemporaryDirectory() as scratch:
         source = Path(scratch) / "source.tar"
+        if agent_sha256 is not None:
+            with sys.stdin.buffer as stream:
+                archive = stream.read()
+            if not archive or hashlib.sha256(archive).hexdigest() != agent_sha256:
+                raise RuntimeError("Agent configuration changed before allocation.")
+            source.with_name("agents.tar.gz").write_bytes(archive)
+            job.agent_sha256 = agent_sha256
+            del archive
         if data["workspace"] == "project":
             all_paths = None
             if all(p.get("paths") for p in packages):
@@ -175,24 +185,29 @@ def worker(plan, slot, data, out):
             try:
                 job.create(out)
                 job.prepare(source)
+                source.with_name("agents.tar.gz").unlink(missing_ok=True)
                 serve(job, out)
             finally:
                 job.close(out)
 
 
-def start(plan, slot):
+def start(plan, slot, config=None):
     out = receipt(plan, slot)
     try:
         out.mkdir(mode=0o700, parents=True)
     except FileExistsError:
         return
-    spawn("worker", plan, slot)
+    spawn("worker", plan, slot, config)
 
 
-def spawn(action, plan, slot):
-    subprocess.Popen([sys.executable, "-B", __file__, action, plan, str(slot)],
-                     start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                     stderr=subprocess.DEVNULL)
+def spawn(action, plan, slot, config=None):
+    command = [sys.executable, "-B", __file__, action, plan, str(slot)]
+    if config:
+        command.append(config.name)
+    # Each detached worker inherits a separate read handle to the same temporary snapshot.
+    with (config.open("rb") if config else nullcontext(subprocess.DEVNULL)) as stream:
+        subprocess.Popen(command, start_new_session=True, stdin=stream, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL)
 
 
 def recover(out, plan, slot):
@@ -242,18 +257,41 @@ def describe(out):
     return status
 
 
+def bind_agents(plan, config):
+    # A later start for a different slot must not silently change the package.
+    directory = JOBS / ".agent-bindings"
+    JOBS.mkdir(mode=0o700, parents=True, exist_ok=True)
+    binding = directory / plan
+    fingerprint = config.name if config else "disabled"
+    with _locked(directory):
+        if binding.exists():
+            if binding.read_text() != fingerprint:
+                raise ValueError("Agent configuration changed for this plan. Check existing slots before starting a new plan.")
+        else:
+            binding.write_text(fingerprint)
+
+
 def handle(action, plan, data, args):
     slots = args.get("slots", list(range(1, len(data["packages"]) + 1)))
     if not slots or any(type(i) is not int or not 1 <= i <= len(data["packages"]) for i in slots):
         raise ValueError("Invalid slot selection.")
     if action == "image" and len(slots) != 1:
         raise ValueError("Select one image destination.")
+    if action == "start":
+        with tempfile.TemporaryDirectory() as scratch:
+            archive = boat_agents.snapshot()
+            config = None
+            if archive is not None:
+                config = Path(scratch) / hashlib.sha256(archive).hexdigest()
+                config.write_bytes(archive)
+            bind_agents(plan, config)
+            for slot in slots:
+                start(plan, slot, config)
+        return dict(plan=plan, packages=[dict(slot=i, **describe(receipt(plan, i))) for i in slots])
     results = []
     for slot in slots:
         out = receipt(plan, slot)
-        if action == "start":
-            start(plan, slot)
-        elif action in ("finish", "cancel"):
+        if action in ("finish", "cancel"):
             status = describe(out)
             if status["phase"] != "closed" and not status.get("error"):
                 (out / action).touch()
@@ -269,7 +307,7 @@ def handle(action, plan, data, args):
                              message=args.get("message", ""), delivery=args.get("delivery", "queue"))
         elif action != "status":
             raise ValueError("Invalid operation.")
-        if action != "start" and (out / "job.json").exists():
+        if (out / "job.json").exists():
             recover(out, plan, slot)
         results.append(dict(slot=slot, **describe(out)))
     return dict(plan=plan, packages=results)
@@ -288,7 +326,7 @@ if __name__ == "__main__":
                     if action == "resume":
                         resume(out)
                     else:
-                        worker(plan, slot, data, out)
+                        worker(plan, slot, data, out, *sys.argv[4:])
                 except Exception as error:
                     (out / "error").write_text(str(error)[:500])
         else:

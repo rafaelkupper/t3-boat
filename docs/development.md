@@ -31,6 +31,7 @@ python3.13 -B scripts/test-boat-frontend.py "$T3_RUNTIME_DIR"
 | [bin/boat-mcp.mjs](../bin/boat-mcp.mjs) | MCP server and tool list |
 | [bin/boat_fleet.mjs](../bin/boat_fleet.mjs) | Plans and native `delegate_task` arguments |
 | [bin/boat_fleet.py](../bin/boat_fleet.py) | One worker per VM, from launch to release |
+| [bin/boat_agents.py](../bin/boat_agents.py) | Optional controller-side snapshot of instructions and skills |
 | [bin/boat_job.py](../bin/boat_job.py) | VM lifecycle, uploads, exports and receipts |
 | [bin/boat_capacity.py](../bin/boat_capacity.py) | Slot reservations and account limits |
 | [bin/boat_results.py](../bin/boat_results.py) | Patch checks and the combined patch |

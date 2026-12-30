@@ -4,7 +4,11 @@ import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import { PanelError } from "./boat_rpc.mjs";
 
-export const maxJobs = 50;
+export const slotCeiling = 50;
+const limit = process.env.T3_BOAT_MAX_JOBS ?? "15";
+if (!/^[1-9][0-9]?$/.test(limit) || Number(limit) > slotCeiling)
+  throw new Error("T3_BOAT_MAX_JOBS must be an integer from 1 to 50.");
+export const maxJobs = Number(limit);
 export const machines = {
   small: { vCPUs: 2, memoryGB: 4 },
   default: { vCPUs: 4, memoryGB: 8 },

@@ -19,6 +19,36 @@ fi
 
 case "$action" in
   prepare)
+    digest=${3:-}
+    if [[ -n "$digest" ]]; then
+      bundle="$HOME/.boat-agents.tar.gz"
+      [[ "$digest" =~ ^[a-f0-9]{64}$ && -f "$bundle" && ! -L "$bundle" ]] || exit 27
+      [[ "$(sha256sum <"$bundle")" == "$digest  -" ]] || exit 27
+      agents="$data/agents"
+      mkdir -m 700 "$agents"
+      tar -xzf "$bundle" -C "$agents"
+      rm "$bundle"
+      link_agent() {
+        local source=$1 dest=$2 parent
+        parent=$(dirname "$dest")
+        [[ ! -L "$parent" && ! -L "$(dirname "$parent")" && ! -e "$dest" && ! -L "$dest" ]] || exit 26
+        mkdir -p "$parent"
+        ln -s "$source" "$dest"
+      }
+      if [[ -f "$agents/AGENTS.md" ]]; then
+        link_agent "$agents/AGENTS.md" "$HOME/.codex/AGENTS.md"
+      fi
+      if [[ -f "$agents/CLAUDE.md" ]]; then
+        link_agent "$agents/CLAUDE.md" "$HOME/.claude/CLAUDE.md"
+      fi
+      for skill in "$agents"/skills/*/; do
+        [[ -d "$skill" ]] || continue
+        [[ -f "$skill/SKILL.md" ]] || exit 27
+        name=$(basename "$skill")
+        link_agent "$skill" "$HOME/.agents/skills/$name"
+        link_agent "$skill" "$HOME/.claude/skills/$name"
+      done
+    fi
     if ! command -v t3 >/dev/null; then
       curl --proto '=https' --proto-redir '=https' -fsSL https://t3.codes/install.sh -o "$data/install.sh"
       # Shared Boat egress can exhaust GitHub's anonymous release lookup quota.

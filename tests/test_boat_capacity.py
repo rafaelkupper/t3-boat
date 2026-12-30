@@ -46,8 +46,24 @@ def worker(jobs, data, pipe):
 
 class CapacityTests(unittest.TestCase):
     def setUp(self):
+        self.enterContext(patch.dict(os.environ, T3_BOAT_MAX_JOBS="50"))
         self.jobs = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.limits = limits()
+
+    def test_configured_cap_and_default(self):
+        del os.environ["T3_BOAT_MAX_JOBS"]
+        with self.assertRaises(RuntimeError), self.claim(request(count=16)):
+            self.fail()
+        with self.claim(request(count=15)):
+            pass
+        for value in ("", "0", "-1", "1.5", "51", "03", " 4"):
+            os.environ["T3_BOAT_MAX_JOBS"] = value
+            with self.assertRaisesRegex(RuntimeError, "T3_BOAT_MAX_JOBS"), self.claim(request(2)):
+                self.fail()
+        os.environ["T3_BOAT_MAX_JOBS"] = "2"
+        self.limits["activeSandboxes"] = 2
+        with self.assertRaisesRegex(RuntimeError, "slots"), self.claim(request(2)):
+            self.fail()
 
     def boat(self, *args):
         self.assertEqual(args, ("limits", "--all"))

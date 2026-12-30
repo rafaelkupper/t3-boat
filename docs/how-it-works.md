@@ -52,9 +52,60 @@ credential filenames, but it cannot identify every secret. Review the inputs
 before sharing them with remote workers. The parent transcript and Git
 history stay on the controller.
 
+## Controller settings
+
+Both settings are optional. Set them on the **controller**, in the Boat MCP server's
+`env` alongside its existing `PATH`. To generate the JSON with both settings, run
+the following from the bridge checkout after preparing the directory.
+
+```sh
+T3_BOAT_AGENT_CONFIG="$HOME/.config/t3-boat/agents" \
+T3_BOAT_MAX_JOBS=10 python3.13 scripts/mcp-config.py
+```
+
+Review the generated JSON and apply it using T3's `t3_mcp_server_update` for the
+`boat` server. Omit either variable to use its default. The script only prints
+configuration. Keep the JSON and your agent files outside the repository.
+
+### Instructions and skills
+
+By default the bridge sends no user-level instructions or skills. To opt in,
+point `T3_BOAT_AGENT_CONFIG` at a dedicated directory with any of these entries.
+
+```text
+agents/
+├── AGENTS.md
+├── CLAUDE.md
+└── skills/
+    └── example/
+        ├── SKILL.md
+        ├── agents/openai.yaml
+        └── scripts/check
+```
+
+The guest links the instructions at `~/.codex/AGENTS.md` and `~/.claude/CLAUDE.md`.
+Skills are available under `~/.agents/skills` and `~/.claude/skills`. Include the
+scripts and references each skill needs. Executable files stay executable.
+Check that dependencies work on Linux. The bridge does not install skill dependencies.
+
+Use an absolute path to a dedicated folder outside project trees. Include regular
+files only. Each skill needs a `SKILL.md`. The bridge rejects links, special files,
+unexpected top-level entries, hidden files (except ignored `.DS_Store`), common
+credential filenames and packages over 4,096 files or 32 MiB before compression.
+Review all contents, including scripts. Filename checks cannot detect embedded secrets.
+
+The controller snapshots this directory once for the plan. Every guest verifies
+the same SHA-256 before starting T3, including with `workspace: "empty"`. Conflicting
+guest files stop startup. The installed files live outside the project and its
+exported patch. Editing the directory affects future plans. Remove the variable
+from the MCP configuration to disable the feature.
+
 ## Capacity and recovery
 
-A plan supports 1 to 50 packages. The controller checks active VMs, start
+The default limit is 15 packages and concurrent VMs. Set `T3_BOAT_MAX_JOBS`
+to an integer from 1 to 50 to change it. Lowering the limit leaves existing
+VMs running and their slots available for follow-ups, collection and cleanup.
+The controller checks active VMs, start
 limits, local reservations and included time for the full 24-hour lifetime.
 Follow-ups do not extend the deadline. The account must report a zero-cost
 next start and `keepGoing.mode` set to `fail`.
