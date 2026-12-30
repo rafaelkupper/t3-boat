@@ -32,7 +32,7 @@ test("discovery, invalid commands and help cannot launch any executable", () => 
       assert.equal(result.content[0].text, "Unknown Boat tool.");
     }
     assert.equal(replies.length, 4);
-    assert.equal(replies[1].tools[0].inputSchema.properties.packages.maxItems, 30);
+    assert.equal(replies[1].tools[0].inputSchema.properties.packages.maxItems, 50);
     assert.deepEqual(readdirSync(root), []);
   } finally { rmSync(root, { recursive: true }); }
 });
@@ -53,7 +53,7 @@ test("options describe only the native workflow", async () => {
   assert.equal(result.defaultSize, "default");
   assert.deepEqual(result.sizes, ["small", "default", "large"]);
   assert.equal(result.batch.maxHours, 24);
-  assert.equal(result.batch.maxJobs, 30);
+  assert.equal(result.batch.maxJobs, 50);
   assert.equal(result.legacy, undefined);
   assert.match(result.instructions, /boat_fleet/);
   assert.doesNotMatch(result.instructions, /:collect|boat_delegate|boat_batch/);
@@ -68,7 +68,7 @@ test("native plans preserve per-slot briefs, paths, limits and independent waves
     rmSync(home, { recursive: true });
   });
   process.env.HOME = home;
-  const packages = Array.from({length: 30}, (_, i) => ({task: "part " + i, paths: ["new.png"]}));
+  const packages = Array.from({length: 50}, (_, i) => ({task: "part " + i, paths: ["new.png"]}));
   const native = { parentThreadId: "parent", runtimeMode: "full-access" };
   const settings = { model: "claude-opus-5-6", workspace: "project", size: "default", effort: "xhigh", packages };
   for (const change of [

@@ -26,6 +26,11 @@ class ResultsTests(unittest.TestCase):
         self.base = self.git("rev-parse", "HEAD").decode().strip()
         self.plan = "a" * 64
 
+    def test_fifty_slots_can_be_collected(self):
+        self.assertEqual(len(combine(self.root, self.plan, 50)["packages"]), 50)
+        with self.assertRaises(ValueError):
+            combine(self.root, self.plan, 51)
+
     def git(self, *args):
         return subprocess.check_output(["git", *args], cwd=self.repo)
 

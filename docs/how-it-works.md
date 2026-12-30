@@ -54,7 +54,7 @@ history stay on the controller.
 
 ## Capacity and recovery
 
-A plan supports 1 to 30 packages. The controller checks active VMs, start
+A plan supports 1 to 50 packages. The controller checks active VMs, start
 limits, local reservations and included time for the full 24-hour lifetime.
 Follow-ups do not extend the deadline. The account must report a zero-cost
 next start and `keepGoing.mode` set to `fail`.

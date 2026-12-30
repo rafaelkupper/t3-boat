@@ -22,9 +22,9 @@ def limits():
         "keepGoing": {"mode": "fail"},
         "nextStartDollars": 0,
         "subscriptionRemainingSeconds": 6_000_000,
-        "maxActiveSandboxes": 40,
+        "maxActiveSandboxes": 60,
         "activeSandboxes": 0,
-        "starts": {period: {"remaining": 40} for period in ("minute", "hour", "day")},
+        "starts": {period: {"remaining": 60} for period in ("minute", "hour", "day")},
     }
 
 
@@ -72,15 +72,22 @@ class CapacityTests(unittest.TestCase):
                         self.assertIsNone(value)
 
     def test_closed_slots_release_capacity_while_siblings_are_active(self):
-        with self.claim(request(count=30)):
-            with self.claim(request(slot=2, count=30)):
+        with self.claim(request(count=50)):
+            with self.claim(request(slot=2, count=50)):
                 pass
             with self.claim(request(batch=2)):
                 pass
 
+    def test_existing_vms_reduce_remaining_capacity(self):
+        self.limits["activeSandboxes"] = 23
+        with self.assertRaisesRegex(RuntimeError, "slots"), self.claim(request(count=28)):
+            self.fail()
+        with self.claim(request(count=27)):
+            pass
+
     def test_live_limits_fail_closed(self):
         for changes in (
-            {"activeSandboxes": 39}, {"activeSandboxes": 29}, {"activeSandboxes": -1}, {"canStart": 1},
+            {"activeSandboxes": 59}, {"activeSandboxes": 49}, {"activeSandboxes": -1}, {"canStart": 1},
             {"keepGoing": {"mode": "pay"}}, {"nextStartDollars": 0.01}, {"nextStartDollars": False},
             {"subscriptionRemainingSeconds": float("nan")}, {"subscriptionRemainingSeconds": float("inf")},
             {"machineTypes": [{"type": "default", "available": False}]}, {"machineTypes": []},
@@ -98,7 +105,7 @@ class CapacityTests(unittest.TestCase):
 
     def test_invalid_requests_cannot_reserve(self):
         for changes in (
-            {"count": 31}, {"slot": 0}, {"slot": 2}, {"slot": True}, {"size": "xlarge"},
+            {"count": 51}, {"slot": 0}, {"slot": 2}, {"slot": True}, {"size": "xlarge"},
             {"plan": "z" * 64}, {"batch": "../other"}, {"receipt": "short"},
         ):
             with self.subTest(changes=changes), self.assertRaises(RuntimeError):
@@ -147,11 +154,11 @@ class CapacityTests(unittest.TestCase):
 
     def test_failed_admission_does_not_hold_a_permanently_spent_slot(self):
         with self.claim(request(count=2)):
-            self.limits["activeSandboxes"] = 29
+            self.limits["activeSandboxes"] = 49
             with self.assertRaisesRegex(RuntimeError, "starts"), self.claim(request(slot=2, count=2)):
                 self.fail()
         self.limits = limits()
-        with self.claim(request(2, count=30)):
+        with self.claim(request(2, count=50)):
             pass
 
     def test_live_sandbox_is_not_a_pending_start(self):
@@ -172,16 +179,16 @@ class CapacityTests(unittest.TestCase):
 
     def test_expiry_releases_unclaimed_slots_but_keeps_running_slot_and_binding(self):
         with patch("boat_capacity.time.time", return_value=100) as now:
-            with self.claim(request(count=30)):
+            with self.claim(request(count=50)):
                 now.return_value = 159
-                with self.assertRaisesRegex(RuntimeError, "30"), self.claim(request(2)):
+                with self.assertRaisesRegex(RuntimeError, "50"), self.claim(request(2)):
                     self.fail()
                 now.return_value = 160
-                with self.assertRaisesRegex(RuntimeError, "expired"), self.claim(request(slot=2, count=30)):
+                with self.assertRaisesRegex(RuntimeError, "expired"), self.claim(request(slot=2, count=50)):
                     self.fail()
-                with self.assertRaisesRegex(RuntimeError, "30"), self.claim(request(2, count=30)):
+                with self.assertRaisesRegex(RuntimeError, "50"), self.claim(request(2, count=50)):
                     self.fail()
-                with self.claim(request(2, count=29)):
+                with self.claim(request(2, count=49)):
                     pass
             with self.assertRaises(RuntimeError), self.claim(request(count=1)):
                 self.fail()
@@ -210,35 +217,35 @@ class CapacityTests(unittest.TestCase):
         self.assertTrue(parent.poll(10), "Another process held the lock during VM execution")
         return process, parent, parent.recv()
 
-    def test_thirty_children_hold_distinct_slots_until_cleanup(self):
-        running = Barrier(31, timeout=10)
+    def test_fifty_children_hold_distinct_slots_until_cleanup(self):
+        running = Barrier(51, timeout=10)
         finish = Event()
 
         def child(slot):
-            with self.claim(request(slot=slot, count=30), 86_400):
+            with self.claim(request(slot=slot, count=50), 86_400):
                 running.wait()
                 self.assertTrue(finish.wait(10))
 
-        with ThreadPoolExecutor(max_workers=30) as workers:
-            tasks = [workers.submit(child, i) for i in range(1, 31)]
+        with ThreadPoolExecutor(max_workers=50) as workers:
+            tasks = [workers.submit(child, i) for i in range(1, 51)]
             try:
                 running.wait()
-                with self.assertRaisesRegex(RuntimeError, "30"), self.claim(request(2)):
+                with self.assertRaisesRegex(RuntimeError, "50"), self.claim(request(2)):
                     self.fail()
             finally:
                 finish.set()
             for task in tasks:
                 task.result()
-        with self.claim(request(3, count=30), 86_400):
+        with self.claim(request(3, count=50), 86_400):
             pass
 
     def test_processes_share_capacity_without_serializing_execution(self):
-        _, _, status = self.start_worker(request(count=29))
+        _, _, status = self.start_worker(request(count=49))
         self.assertEqual(status, "running")
         _, _, status = self.start_worker(request(2))
         self.assertEqual(status, "running")
         _, _, status = self.start_worker(request(3))
-        self.assertIn("30", status)
+        self.assertIn("50", status)
 
     def test_crash_requires_cleanup_evidence(self):
         first = request()
@@ -247,8 +254,8 @@ class CapacityTests(unittest.TestCase):
         pipe.send("crash")
         process.join(5)
         self.assertEqual(process.exitcode, 7)
-        with self.assertRaisesRegex(RuntimeError, "30"), self.claim(request(2, count=30)):
+        with self.assertRaisesRegex(RuntimeError, "50"), self.claim(request(2, count=50)):
             self.fail()
         (self.jobs / first["receipt"] / "job.json").write_text(json.dumps({"phase": "closed"}))
-        with self.claim(request(2, count=30)):
+        with self.claim(request(2, count=50)):
             pass

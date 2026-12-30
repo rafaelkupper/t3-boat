@@ -12,7 +12,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 RATES = {"small": 50, "default": 100, "large": 200}
-MAX_SLOTS = 30
+MAX_SLOTS = 50
 MAX_TTL = 86_400
 
 
@@ -128,7 +128,7 @@ def reserve(jobs: Path, request: dict, ttl: int, boat: Callable) -> Iterator[Non
             raise RuntimeError("Boat batch expired.")
         reserved, pending, seconds = _usage(jobs, batches.values(), now, batch)
         if reserved > MAX_SLOTS:
-            raise RuntimeError("Boat reservations exceed 30 slots.")
+            raise RuntimeError(f"Boat reservations exceed {MAX_SLOTS} slots.")
         try:
             check_limits(boat("limits", "--all"), size, pending, seconds)
         except RuntimeError:

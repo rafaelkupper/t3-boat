@@ -9,6 +9,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+from boat_capacity import MAX_SLOTS
+
 EXPORTED = {"captured", "cleanup-pending", "closed"}
 
 
@@ -34,7 +36,7 @@ def scratch_repository(tmp, repo, base):
 
 
 def combine(state, plan, count):
-    if not re.fullmatch("[0-9a-f]{64}", plan) or not 1 <= count <= 30:
+    if not re.fullmatch("[0-9a-f]{64}", plan) or not 1 <= count <= MAX_SLOTS:
         raise ValueError("Invalid plan.")
     packages = [{"slot": i, "phase": "missing"} for i in range(1, count + 1)]
     result = {"plan": plan, "packages": packages, "ready": False}

@@ -44,7 +44,7 @@ thread that you can open, steer and message. You ask for it in plain language:
     <td width="25%"><img src="docs/assets/step-collect.webp" alt="Three crates stacked on the quay beside empty moorings"></td>
   </tr>
   <tr>
-    <td valign="top"><strong>Split</strong><br>The parent agent turns your request into 1 to 30 packages.</td>
+    <td valign="top"><strong>Split</strong><br>The parent agent turns your request into 1 to 50 packages.</td>
     <td valign="top"><strong>Launch</strong><br>Each package gets a fresh VM with only the files you chose.</td>
     <td valign="top"><strong>Steer</strong><br>Send messages or images, or switch models between turns.</td>
     <td valign="top"><strong>Collect</strong><br>Review one patch with all the work. The VMs are gone.</td>

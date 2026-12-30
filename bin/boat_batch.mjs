@@ -4,7 +4,7 @@ import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import { PanelError } from "./boat_rpc.mjs";
 
-export const maxJobs = 30;
+export const maxJobs = 50;
 export const machines = {
   small: { vCPUs: 2, memoryGB: 4 },
   default: { vCPUs: 4, memoryGB: 8 },
@@ -20,7 +20,7 @@ function check(ok, reason) {
 
 export function makeBatch({ packages, model, size, effort, workspace, sourceRoot }, native) {
   check(Array.isArray(packages) && packages.length >= 1 && packages.length <= maxJobs,
-    "Choose between 1 and 30 Boat packages.");
+    `Choose between 1 and ${maxJobs} Boat packages.`);
   check(sizes.includes(size), "Use small, default or large.");
   check(effort === undefined || effortLevels.includes(effort), "Unknown effort.");
   check(["empty", "project"].includes(workspace), "Choose empty or project.");

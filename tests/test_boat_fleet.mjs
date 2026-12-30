@@ -9,11 +9,11 @@ import { fileURLToPath } from "node:url";
 import { remoteTask } from "../bin/boat_fleet.mjs";
 
 test("native tasks carry the real remote model and the unchanged brief", () => {
-  const packages = Array.from({length:30}, (_, i) => ({task: "package " + (i + 1)}));
+  const packages = Array.from({length:50}, (_, i) => ({task: "package " + (i + 1)}));
   const data = {model:"claude-opus-5-6", effort:"xhigh", packages};
   const calls = packages.map((_,i) => remoteTask("a".repeat(64), data,
     {slot:i+1, environmentId:"guest"+i, projectId:"work"}));
-  assert.equal(new Set(calls.map(c => c.clientRequestId)).size,30);
+  assert.equal(new Set(calls.map(c => c.clientRequestId)).size,50);
   assert.equal(calls[11].runtimeMode,"inherit");
   assert.equal(calls[11].task,"package 12");
   assert.deepEqual(calls[11].target,{environmentId:"guest11", projectId:"work",
